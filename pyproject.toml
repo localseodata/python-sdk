@@ -11,7 +11,7 @@ license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [{ name = "Local SEO Data", email = "support@localseodata.com" }]
-keywords = ["local seo", "seo", "serp", "google maps", "local pack", "geogrid", "google business profile", "reviews", "citations", "ai visibility", "api", "sdk"]
+keywords = ["local seo", "seo", "serp", "google maps", "local pack", "geogrid", "google business profile", "reviews", "citations", "ai visibility", "api", "sdk", "local rank tracker", "rank tracking", "google business profile api", "google reviews", "apple maps", "bing places", "seo api", "serp api", "mcp", "ai search", "chatgpt", "generative engine optimization", "aeo"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Developers",
