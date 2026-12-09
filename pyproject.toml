@@ -9,7 +9,7 @@ description = "Official Python SDK for the Local SEO Data API: local pack, Maps 
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 authors = [{ name = "Local SEO Data", email = "support@localseodata.com" }]
 keywords = ["local seo", "seo", "serp", "google maps", "local pack", "geogrid", "google business profile", "reviews", "citations", "ai visibility", "api", "sdk"]
 classifiers = [
@@ -18,7 +18,6 @@ classifiers = [
   "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",
-  "Programming Language :: Python :: 3.9",
   "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",

@@ -13,6 +13,6 @@ All notable changes to this package are documented here. The format follows [Kee
 - Async jobs: `geogrid_scan` and `local_audit` wait for the result by default; `wait_for_geogrid`, `wait_for_local_audit`, `wait_for_ai_sample`, `wait_for_ai_citation_gap` and `wait_for_citation_audit` poll the free status endpoints.
 - Monitors: `client.monitors` create, preview, list, get, update, pause, resume, delete, run, runs, events, series and share of voice; webhook secret helpers.
 - `request(method, path, params)` for any endpoint.
-- `py.typed`; Python 3.9+.
+- `py.typed`; Python 3.10+.
 
 [0.1.0]: https://github.com/localseodata/python-sdk/releases/tag/v0.1.0

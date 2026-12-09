@@ -9,7 +9,7 @@ The official Python client for the [Local SEO Data API](https://localseodata.com
 - Credit usage tracking
 - Type hints for every parameter (`py.typed`)
 - Async support via `localseodata.AsyncClient`
-- Python 3.9+, one dependency ([httpx](https://www.python-httpx.org/))
+- Python 3.10+, one dependency ([httpx](https://www.python-httpx.org/))
 
 ## Install
 
