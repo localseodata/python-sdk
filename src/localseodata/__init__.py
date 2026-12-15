@@ -7,7 +7,7 @@
 """
 from ._base import DEFAULT_BASE_URL
 from ._client import AsyncClient, Client
-from ._endpoints import ENDPOINTS, AiMatchTarget, GridSize
+from ._endpoints import ENDPOINTS, AiMatchTarget, GridSize, ReviewPlatform
 from ._errors import (
     APIConnectionError,
     APITimeoutError,
@@ -38,6 +38,7 @@ __all__ = [
     "RequestOptions",
     "ResponseMeta",
     "GridSize",
+    "ReviewPlatform",
     "AiMatchTarget",
     "MonitorEndpoint",
     "MonitorSchedule",

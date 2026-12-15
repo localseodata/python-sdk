@@ -115,6 +115,110 @@ def test_quick_start_local_audit() -> None:
     assert audit["score"] == 71
 
 
+# -- endpoints changed on 2026-12-15 ---------------------------------------------
+
+SENTIMENT = {
+    "positive": [{"label": "Fast response", "count": 4, "quote": "They came within the hour."}],
+    "negative": [{"label": "Pricing", "count": 2, "quote": "A bit expensive."}],
+    "reviews_analyzed": 20,
+    "model": "claude-sonnet-5",
+}
+
+
+def test_multi_platform_reviews_google_bing_apple() -> None:
+    data = {
+        "platforms": {
+            "google": {"matched": True, "rating": 4.6, "count": 212, "recent_trend": "improving", "data_source": "google_reviews"},
+            "bing": {"matched": True, "rating": 4.2, "count": 18, "recent_trend": None, "data_source": "bing_places"},
+        },
+        "combined_rating": 4.57,
+        "total_reviews": 230,
+        "unavailable_platforms": [{"platform": "apple", "reason": "lookup failed"}],
+    }
+    rec = Recorder(ok(data, credits_used=4))
+    result = make_client(rec).multi_platform_reviews(business_name="Acme", location="Denver, CO", platforms=["google", "bing", "apple"])
+    assert rec.calls() == ["POST /v1/reviews/multi-platform"]
+    assert rec.body(0) == {"business_name": "Acme", "location": "Denver, CO", "platforms": ["google", "bing", "apple"]}
+    assert result["platforms"]["google"]["recent_trend"] == "improving"
+    assert "trustpilot" not in result["platforms"]
+    assert result["unavailable_platforms"][0]["platform"] == "apple"
+
+
+def test_multi_platform_reviews_trustpilot_is_rejected() -> None:
+    rec = Recorder(api_error(400, "invalid_params", 'platforms: "trustpilot" is not supported.'))
+    with pytest.raises(InvalidRequestError, match="trustpilot"):
+        make_client(rec).multi_platform_reviews(business_name="Acme", location="Denver, CO", platforms=["trustpilot"])  # type: ignore[list-item]
+    assert len(rec.requests) == 1
+
+
+def test_multi_platform_reviews_combined_rating_can_be_null() -> None:
+    rec = Recorder(ok({"platforms": {"apple": {"matched": False, "rating": None, "count": 0, "recent_trend": None, "data_source": "apple_maps"}}, "combined_rating": None, "total_reviews": 0}))
+    assert make_client(rec).multi_platform_reviews(business_name="Acme", location="Denver, CO", platforms=["apple"])["combined_rating"] is None
+
+
+@pytest.mark.parametrize(
+    "method, path, data",
+    [
+        ("google_reviews", "/v1/business/reviews", {"reviews": [], "total_reviews": 212, "average_rating": 4.6}),
+        ("review_velocity", "/v1/reviews/velocity", {"reviews_per_month": 3.2, "rating_trend": "stable", "reply_rate": 0.5}),
+        ("reputation_audit", "/v1/audit/reputation", {"reputation_score": 81, "platforms": {"google": {"rating": 4.6, "count": 212, "trend": None}}, "response_rate": 0.5, "recommendations": []}),
+    ],
+)
+def test_sentiment_is_opt_in(method: str, path: str, data: Dict[str, Any]) -> None:
+    rec = Recorder(ok(data), ok({**data, "sentiment": SENTIMENT}))
+    c: Any = make_client(rec)
+    plain = getattr(c, method)(business_name="Acme", location="Denver, CO")
+    with_sentiment = getattr(c, method)(business_name="Acme", location="Denver, CO", sentiment=True)
+    assert rec.calls() == [f"POST {path}", f"POST {path}"]
+    assert rec.body(0) == {"business_name": "Acme", "location": "Denver, CO"}
+    assert rec.body(1) == {"business_name": "Acme", "location": "Denver, CO", "sentiment": True}
+    assert "sentiment" not in plain and "sentiment_themes" not in plain
+    assert with_sentiment["sentiment"]["negative"][0]["label"] == "Pricing"
+
+
+def test_local_authority_citations_param_and_nullable_component() -> None:
+    data = {
+        "authority_score": 74,
+        "breakdown": {
+            "ranking": {"score": 20, "max": 25, "detail": "#2 in the local pack"},
+            "reviews": {"score": 24, "max": 30, "detail": "212 reviews, 4.6 stars"},
+            "profile": {"score": 15, "max": 25, "detail": "Profile 60% complete"},
+            "citations": None,
+        },
+        "percentile": "Top 25%",
+        "notes": ["Citations were not scored (citations: false); the score is out of the other three parts, rescaled to 100."],
+    }
+    rec = Recorder(ok(data, credits_used=10))
+    result = make_client(rec).local_authority(business_name="Acme", location="Denver, CO", citations=False)
+    assert rec.body(0) == {"business_name": "Acme", "location": "Denver, CO", "citations": False}
+    assert result["breakdown"]["citations"] is None and result["notes"]
+
+
+def test_local_authority_default_timeout_covers_a_directory_check() -> None:
+    rec = Recorder(ok({"authority_score": 70}))
+    make_client(rec).local_authority(business_name="Acme", location="Denver, CO")
+    assert "citations" not in rec.body(0)
+    timeouts = rec.requests[0].extensions["timeout"]
+    assert min(timeouts.values()) >= 120
+
+
+def test_keyword_opportunities_with_competitors() -> None:
+    data = {
+        "keywords": [
+            {"keyword": "emergency plumber", "search_volume": 880, "keyword_difficulty": 34, "competition_level": "HIGH", "competitors": [{"domain": "rivalplumbing.com", "position": 3}]},
+        ],
+        "competitors": [{"domain": "rivalplumbing.com", "status": "ok", "keywords_ranked": 1}],
+        "ranking_scope": "country",
+    }
+    rec = Recorder(ok(data, credits_used=24))
+    result = make_client(rec).keyword_opportunities(business_name="Acme", location="Denver, CO", competitors=["rivalplumbing.com"])
+    assert rec.calls() == ["POST /v1/keywords/local-opportunities"]
+    assert rec.body(0) == {"business_name": "Acme", "location": "Denver, CO", "competitors": ["rivalplumbing.com"]}
+    kw = result["keywords"][0]
+    assert set(kw) == {"keyword", "search_volume", "keyword_difficulty", "competition_level", "competitors"}
+    assert result["ranking_scope"] == "country"
+
+
 # -- parameters ---------------------------------------------------------------
 
 

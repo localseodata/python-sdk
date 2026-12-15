@@ -48,6 +48,16 @@ TYPE_OVERRIDES = {
     "geogrid_scan.grid_size": "GridSize",
     "geogrid_scan.center": "Mapping[str, float]",
     'geogrid_scan.zoom': 'Union[Literal["auto"], int]',
+    "multi_platform_reviews.platforms": "Sequence[ReviewPlatform]",
+}
+
+# SDK notes appended to a method's description.
+NOTES = {
+    "local_authority": (
+        "With ``citations`` on, a fresh directory check can take up to 90 seconds. The client's "
+        "default 120-second timeout covers it; if you lower ``timeout``, pass "
+        "``request_options={\"timeout\": 120}`` here or ``citations=False``."
+    ),
 }
 
 
@@ -188,6 +198,8 @@ def generate() -> str:
         desc = op.get("description", "")
         docs_url = re.sub(r"\?.*$", "", (op.get("externalDocs") or {}).get("url", ""))
         lines = [op["summary"] + ".", ""] + wrap(desc, "        ")
+        if op_id in NOTES:
+            lines += [""] + wrap(NOTES[op_id], "        ")
         if params:
             lines += ["", "Args:"]
             for p in path_params:
@@ -274,6 +286,9 @@ from ._types import ApiData, RequestOptions
 
 GridSize = Literal["3x3", "5x5", "7x7", "9x9", "11x11", "13x13", "15x15", "17x17", "19x19", "21x21", "23x23", "25x25"]
 """Geogrid sizes: any odd square from 3x3 to 25x25."""
+
+ReviewPlatform = Literal["google", "bing", "apple"]
+"""Platforms :meth:`Client.multi_platform_reviews` reads."""
 
 
 def _params(values: Dict[str, Any], extra: Mapping[str, Any]) -> Dict[str, Any]:

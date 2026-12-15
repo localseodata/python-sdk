@@ -473,7 +473,7 @@
       "post": {
         "operationId": "reviews",
         "summary": "Google Reviews",
-        "description": "Get Google reviews with star ratings, text, dates, and owner replies. Also available for Trustpilot via the multi-platform endpoint.\n\nCost: 1 credit per 10 reviews ($0.005).",
+        "description": "Get Google reviews with star ratings, text, dates, and owner replies. Pass sentiment: true for model-read praise and complaint themes. Bing and Apple ratings are available via the multi-platform endpoint.\n\nCost: 1 credit per 10 reviews ($0.005); sentiment adds 7 credits per model call (8 credits at the default limit of 10).",
         "tags": [
           "Business Data"
         ],
@@ -510,6 +510,10 @@
                   "limit": {
                     "type": "integer",
                     "description": "Number of reviews. Default: 10, max: 100"
+                  },
+                  "sentiment": {
+                    "type": "boolean",
+                    "description": "Read praise and complaint themes from the reviews with a model. Default: false. Priced only when true: 7 credits per model call (one per 10 reviews read, up to 50, plus one merge call when there is more than one batch), settled on the calls that answered"
                   }
                 }
               }
@@ -532,48 +536,26 @@
                         "data": {
                           "type": "object",
                           "properties": {
-                            "author_name": {
-                              "type": "string",
-                              "description": "Reviewer name"
+                            "reviews": {
+                              "type": "array",
+                              "description": "Reviews: {author_name, author_url, rating, text, date, owner_reply, owner_reply_date, owner_reply_time_ago}"
                             },
-                            "rating": {
+                            "total_reviews": {
                               "type": "integer",
-                              "description": "Star rating (1-5)"
+                              "description": "Total reviews on the profile"
                             },
-                            "text": {
-                              "type": "string",
-                              "description": "Review text"
-                            },
-                            "date": {
-                              "type": "string",
-                              "description": "When the review was posted"
-                            },
-                            "owner_reply": {
+                            "average_rating": {
                               "anyOf": [
                                 {
-                                  "type": "string"
+                                  "type": "number"
                                 },
                                 {}
                               ],
-                              "description": "Owner's reply if present"
+                              "description": "Profile rating"
                             },
-                            "owner_reply_date": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {}
-                              ],
-                              "description": "Approximate: worked out from Google's relative wording. Null with no reply, or when it would fall before the review"
-                            },
-                            "owner_reply_time_ago": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {}
-                              ],
-                              "description": "Google's own wording for when the owner replied, e.g. '3 months ago'"
+                            "sentiment": {
+                              "type": "object",
+                              "description": "Only when sentiment is true: {positive: [{label, count, quote}], negative: [...], reviews_analyzed, model}. count is the number of distinct reviews citing the theme and quote is taken from one of them. null if the model read failed (not charged)"
                             }
                           }
                         }
@@ -1777,7 +1759,7 @@
       "post": {
         "operationId": "multi_platform_reviews",
         "summary": "Multi-Platform Reviews",
-        "description": "Get reviews from Google and Trustpilot combined in a single call. Includes cross-platform sentiment analysis and rating comparison.\n\nCost: 6 credits ($0.03).",
+        "description": "Get Google, Bing Places and Apple Maps ratings and review counts for one business in a single call, with a combined rating weighted by review count. Google also gets a recent trend worked out from review dates.\n\nCost: 9 credits ($0.045) for all three platforms (Google 1, Bing 3, Apple 5).",
         "tags": [
           "Competitive Intelligence"
         ],
@@ -1812,7 +1794,7 @@
                     "items": {
                       "type": "string"
                     },
-                    "description": "Platforms to include. Options: \"google\", \"trustpilot\". Default: both."
+                    "description": "Platforms to include: \"google\", \"bing\", \"apple\". Default: all three. \"trustpilot\" is no longer supported and is rejected with a 400"
                   }
                 }
               }
@@ -1837,15 +1819,24 @@
                           "properties": {
                             "platforms": {
                               "type": "object",
-                              "description": "Per-platform breakdown with rating, count, and trend"
+                              "description": "One entry per platform asked for: {matched, rating, count, recent_trend, data_source}. rating is null without a match. recent_trend (\"improving\", \"stable\", \"declining\") is computed for Google only and is null without a review in the last 90 days; it is always null for Bing and Apple"
                             },
                             "combined_rating": {
-                              "type": "number",
-                              "description": "Weighted average across all platforms"
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {}
+                              ],
+                              "description": "Rating across the platforms, weighted by review count; null when no platform has a rating"
                             },
                             "total_reviews": {
                               "type": "integer",
-                              "description": "Total reviews across all platforms"
+                              "description": "Reviews across the platforms"
+                            },
+                            "unavailable_platforms": {
+                              "type": "array",
+                              "description": "Only when a lookup failed: [{platform, reason}]. That platform is refunded and the response is not cached"
                             }
                           }
                         }
@@ -1875,7 +1866,7 @@
       "post": {
         "operationId": "reputation_audit",
         "summary": "Reputation Audit",
-        "description": "Cross-platform reputation analysis combining reviews from Google and Trustpilot with sentiment analysis and response rate scoring.\n\nCost: 30 credits ($0.15).",
+        "description": "Reputation analysis of a business's Google reviews: a 0-100 score from rating, review volume and owner response rate, the rating trend from review dates, and recommendations. Pass sentiment: true for model-read praise and complaint themes (reported, not scored).\n\nCost: 30 credits ($0.15); with sentiment, 72 are reserved and it settles on the model calls made.",
         "tags": [
           "Composite Endpoints"
         ],
@@ -1900,6 +1891,10 @@
                   "location": {
                     "type": "string",
                     "description": "City and state"
+                  },
+                  "sentiment": {
+                    "type": "boolean",
+                    "description": "Read praise and complaint themes from the reviews with a model. Default: false. Priced only when true: 7 credits per model call (one per 10 reviews read, up to 50, plus one merge call when there is more than one batch), settled on the calls that answered"
                   }
                 }
               }
@@ -1924,18 +1919,26 @@
                           "properties": {
                             "reputation_score": {
                               "type": "integer",
-                              "description": "Overall reputation score (0-100)"
+                              "description": "Overall reputation score (0-100): rating 45 + volume 33 + response rate 22"
+                            },
+                            "platforms": {
+                              "type": "object",
+                              "description": "{google: {rating, count, trend}}. trend (\"improving\", \"stable\", \"declining\") comes from review dates, null without recent dated reviews"
+                            },
+                            "response_rate": {
+                              "type": "number",
+                              "description": "Share of reviews with an owner reply"
                             },
                             "sentiment": {
                               "type": "object",
-                              "description": "Positive and negative theme analysis"
+                              "description": "Only when sentiment is true: {positive: [{label, count, quote}], negative: [...], reviews_analyzed, model}. count is the number of distinct reviews citing the theme and quote is taken from one of them. null if the model read failed (not charged)"
                             },
                             "recommendations": {
                               "type": "array",
                               "items": {
                                 "type": "string"
                               },
-                              "description": "Actionable reputation improvements"
+                              "description": "Actionable reputation improvements; with sentiment, names the most common complaint"
                             }
                           }
                         }
@@ -2499,7 +2502,7 @@
       "post": {
         "operationId": "review_velocity",
         "summary": "Review Velocity",
-        "description": "Track review count trends, rating changes, reply rates, and top sentiment themes over time for any business.\n\nCost: 6 credits ($0.03).",
+        "description": "Track review count trends, rating changes and reply rates over time for any business. Pass sentiment: true for model-read praise and complaint themes.\n\nCost: 6 credits ($0.03); with sentiment, 48 are reserved and it settles on the model calls made (e.g. 27 for 20 reviews with text).",
         "tags": [
           "Composite Reports"
         ],
@@ -2532,6 +2535,10 @@
                   "period": {
                     "type": "string",
                     "description": "\"30d\", \"90d\", \"6m\", \"1y\". Default: \"90d\""
+                  },
+                  "sentiment": {
+                    "type": "boolean",
+                    "description": "Read praise and complaint themes from the reviews with a model. Default: false. Priced only when true: 7 credits per model call (one per 10 reviews read, up to 50, plus one merge call when there is more than one batch), settled on the calls that answered"
                   }
                 }
               }
@@ -2562,14 +2569,6 @@
                               "type": "string",
                               "description": "\"improving\", \"stable\", or \"declining\""
                             },
-                            "reply_rate": {
-                              "type": "number",
-                              "description": "Percentage of reviews with owner replies (0-1)"
-                            },
-                            "sentiment_themes": {
-                              "type": "object",
-                              "description": "Top positive and negative themes from review text"
-                            },
                             "current_rating": {
                               "type": "number",
                               "description": "Rating as it stands now"
@@ -2578,21 +2577,17 @@
                               "type": "number",
                               "description": "Average rating of the reviews left inside the period, which is what moved the current figure"
                             },
+                            "reply_rate": {
+                              "type": "number",
+                              "description": "Percentage of reviews with owner replies (0-1)"
+                            },
                             "review_count_by_month": {
                               "type": "array",
-                              "description": "Reviews gained per month across the period"
+                              "description": "Reviews gained per month across the period: [{month, count, avg_rating}]"
                             },
-                            "platforms": {
+                            "sentiment": {
                               "type": "object",
-                              "description": "Per-platform rating and review count"
-                            },
-                            "combined_rating": {
-                              "type": "number",
-                              "description": "Rating across every platform, weighted by review count"
-                            },
-                            "total_reviews": {
-                              "type": "integer",
-                              "description": "Reviews across every platform"
+                              "description": "Only when sentiment is true: {positive: [{label, count, quote}], negative: [...], reviews_analyzed, model}. count is the number of distinct reviews citing the theme and quote is taken from one of them. null if the model read failed (not charged). Replaces sentiment_themes, which was removed"
                             }
                           }
                         }
@@ -2622,7 +2617,7 @@
       "post": {
         "operationId": "local_authority",
         "summary": "Local Authority Score",
-        "description": "Composite 0-100 score aggregating local pack rank, review count, rating, Google Business Profile completeness, and citation consistency into a single authority metric.\n\nCost: 10 credits ($0.05).",
+        "description": "Composite 0-100 score aggregating local pack rank, review count, rating, Google Business Profile completeness, and citations into a single authority metric. Citations come from a citation audit this account ran for the business in the last 30 days (free), otherwise from a check of 8 core directories, which can take 20-90 seconds. Pass citations: false to skip them.\n\nCost: 10-30 credits ($0.05-$0.15): 30 are reserved; it settles to 10 when a recent citation audit is reused or nothing could be checked, and to 10 + 2.5 per directory searched otherwise. citations: false is 10.",
         "tags": [
           "Composite Reports"
         ],
@@ -2651,6 +2646,10 @@
                   "keyword": {
                     "type": "string",
                     "description": "Primary keyword for rank component"
+                  },
+                  "citations": {
+                    "type": "boolean",
+                    "description": "Score the citations component. Default: true. false leaves it out (breakdown.citations is null) and rescales the score to the other three parts"
                   }
                 }
               }
@@ -2679,11 +2678,18 @@
                             },
                             "breakdown": {
                               "type": "object",
-                              "description": "Score breakdown by component: ranking, reviews, profile, citations"
+                              "description": "Score by component: ranking (max 25), reviews (max 30), profile (max 25), each {score, max, detail}, and citations (max 20): {score, max, detail, source (\"citation_audit\" or \"directory_check\"), found, checked, checked_at}, or null when not scored"
                             },
                             "percentile": {
                               "type": "string",
                               "description": "How the business ranks relative to local competitors"
+                            },
+                            "notes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "Why a component was not scored, when one was not"
                             }
                           }
                         }
@@ -2713,7 +2719,7 @@
       "post": {
         "operationId": "keyword_opportunities",
         "summary": "Keyword Opportunities",
-        "description": "Discover the top 10 local keywords with search difficulty, competitor rankings, and whether the target business currently appears for each keyword.\n\nCost: 4 credits ($0.02).",
+        "description": "Discover the top local keywords for a business with search volume, keyword difficulty and Google Ads competition. Pass up to 3 competitor domains to see which of them rank organically for each keyword.\n\nCost: 4 credits ($0.02), plus 20 per competitor domain.",
         "tags": [
           "Composite Reports"
         ],
@@ -2742,6 +2748,13 @@
                   "category": {
                     "type": "string",
                     "description": "Business category to expand keywords beyond primary"
+                  },
+                  "competitors": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "1-3 competitor domains to check each keyword against (country-level organic positions). Adds 20 credits each; a failed lookup is refunded"
                   }
                 }
               }
@@ -2764,30 +2777,17 @@
                         "data": {
                           "type": "object",
                           "properties": {
-                            "keyword": {
+                            "keywords": {
+                              "type": "array",
+                              "description": "Up to 20 keywords: {keyword, search_volume, keyword_difficulty (0-100, or null), competition_level (\"LOW\", \"MEDIUM\", \"HIGH\" or null; Google Ads competition)}. With competitors, each also has competitors: [{domain, position}] for those that rank for it"
+                            },
+                            "competitors": {
+                              "type": "array",
+                              "description": "Only with competitors: [{domain, status (\"ok\" or \"failed\"), keywords_ranked}]"
+                            },
+                            "ranking_scope": {
                               "type": "string",
-                              "description": "Local search keyword"
-                            },
-                            "difficulty": {
-                              "type": "integer",
-                              "description": "Estimated difficulty score (0-100)"
-                            },
-                            "your_rank": {
-                              "anyOf": [
-                                {
-                                  "type": "integer"
-                                },
-                                {}
-                              ],
-                              "description": "Business's current rank (null = not ranking)"
-                            },
-                            "top_competitor": {
-                              "type": "string",
-                              "description": "Top-ranking competitor for this keyword"
-                            },
-                            "competitor_rank": {
-                              "type": "integer",
-                              "description": "Top competitor's rank"
+                              "description": "Only with competitors: \"country\" (positions are country-level organic, not the local pack)"
                             }
                           }
                         }

@@ -168,6 +168,36 @@ answers = client.wait_for_ai_sample(sample)
 
 A `JobTimeoutError` does not cancel anything: the job keeps running and you can wait for it again with its id.
 
+## Reviews, authority and keyword opportunities
+
+```python
+# Google, Bing and Apple ratings in one call (9 credits for all three)
+multi = client.multi_platform_reviews(business_name="Acme Plumbing", location="Denver, CO", platforms=["google", "bing", "apple"])
+print(multi["combined_rating"])  # None when no platform has a rating
+for platform, p in multi["platforms"].items():
+    print(platform, p["matched"], p["rating"], p["count"], p["recent_trend"])
+for missing in multi.get("unavailable_platforms", []):
+    print("unavailable:", missing["platform"], missing["reason"])  # refunded
+
+# Praise and complaint themes are opt-in on google_reviews, review_velocity and reputation_audit
+velocity = client.review_velocity(business_name="Acme Plumbing", location="Denver, CO", sentiment=True)
+if velocity.get("sentiment"):  # None if the model read failed (not charged)
+    for theme in velocity["sentiment"]["negative"]:
+        print(theme["label"], theme["count"], theme["quote"])
+
+# Local authority: citations are scored by default and a fresh directory check can take up to 90s
+authority = client.local_authority(business_name="Acme Plumbing", location="Denver, CO")
+citations = authority["breakdown"]["citations"]  # None when not scored; see authority["notes"]
+quick = client.local_authority(business_name="Acme Plumbing", location="Denver, CO", citations=False)
+
+# Keyword opportunities, with the competitor domains that rank for each keyword (+20 credits each)
+opps = client.keyword_opportunities(business_name="Acme Plumbing", location="Denver, CO", competitors=["rivalplumbing.com"])
+for kw in opps["keywords"]:
+    print(kw["keyword"], kw["search_volume"], kw["keyword_difficulty"], kw["competition_level"], kw["competitors"])
+```
+
+`multi_platform_reviews` no longer accepts `"trustpilot"`: the API rejects it with a 400 (`InvalidRequestError`). Keep the client's default 120-second `timeout` (or pass `request_options={"timeout": 120}`) for `local_authority` with citations on.
+
 ## Monitors
 
 Monitors run a call on a schedule and record what changed. Managing them is free; each run costs the normal credits of its calls.
